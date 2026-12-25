@@ -23,6 +23,7 @@ import Button from "antd/es/button";
 import Modal from "antd/es/modal";
 import message from "antd/es/message";
 import CropModal from "./CropModal.js";
+import { fetchImage } from "../utilities/fetchImage.js";
 import Messages from "../messages.json";
 import "./Uploader.css";
 
@@ -55,7 +56,7 @@ function sanitizeFiles(e) {
   return sanitizedFiles;
 }
 
-function SortableItem({ id, onCrop, children }) {
+function SortableItem({ id, onCrop, isCropLoading, children }) {
   const {
     attributes,
     listeners,
@@ -84,30 +85,58 @@ function SortableItem({ id, onCrop, children }) {
         <HolderOutlined />
       </button>
       <div className="uploader__item-content">{children}</div>
-      {onCrop && (
-        <Button
-          type="text"
-          className="uploader__crop"
-          icon={<ScissorOutlined />}
-          title={messages.gallery_crop}
-          aria-label={messages.gallery_crop}
-          onClick={onCrop}
-        />
-      )}
+      <Button
+        type="text"
+        className="uploader__crop"
+        icon={<ScissorOutlined />}
+        loading={isCropLoading}
+        title={messages.gallery_crop}
+        aria-label={messages.gallery_crop}
+        onClick={onCrop}
+      />
     </div>
   );
 }
 
 SortableItem.propTypes = {
   id: PropTypes.string.isRequired,
-  onCrop: PropTypes.func,
+  onCrop: PropTypes.func.isRequired,
+  isCropLoading: PropTypes.bool,
   children: PropTypes.node
 };
 
+// `sourceFile` keeps the original so that the photo can be cropped again from scratch.
+// Leaving out `thumbUrl` makes antd generate a new thumbnail.
+function applyCrop(file, source, croppedFile) {
+  const savedImage = file.originFileObj ? file.savedImage : file;
+
+  if (!savedImage) {
+    const { thumbUrl, ...rest } = file;
+    return { ...rest, originFileObj: croppedFile, sourceFile: source };
+  }
+
+  // The whole photo was selected, so there is nothing to change
+  if (croppedFile === source) return savedImage;
+
+  // A crop of a saved photo is uploaded as a new photo, and `uid` is its file name in storage.
+  // `savedImage` stays in the recipe until then.
+  const uid = file.savedImage ? file.uid : `crop-${Date.now()}`;
+  return {
+    uid,
+    name: `${uid}.${croppedFile.type === "image/png" ? "png" : "jpg"}`,
+    type: croppedFile.type,
+    size: croppedFile.size,
+    originFileObj: croppedFile,
+    sourceFile: source,
+    savedImage
+  };
+}
+
 // `fileList` and `onChange` are injected by the parent `FormItem`
 function SortableUpload({ fileList = [], onChange, ...props }) {
-  const [croppingUid, setCroppingUid] = useState(null);
-  const croppingFile = fileList.find((file) => file.uid === croppingUid);
+  // Photo open in the crop dialog: { uid, source }, where `source` is the uncropped `File`
+  const [cropping, setCropping] = useState(null);
+  const [loadingUid, setLoadingUid] = useState(null);
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -123,22 +152,34 @@ function SortableUpload({ fileList = [], onChange, ...props }) {
     onChange(arrayMove(fileList, from, to));
   }
 
+  async function handleOpenCrop(file) {
+    if (loadingUid) return;
+
+    let source = file.sourceFile || file.originFileObj;
+
+    if (!source) {
+      setLoadingUid(file.uid);
+      try {
+        source = await fetchImage(file);
+      } catch (err) {
+        console.error("Error loading image for cropping:", err);
+        message.error(messages.gallery_crop_load_error);
+        return;
+      } finally {
+        setLoadingUid(null);
+      }
+    }
+
+    setCropping({ uid: file.uid, source });
+  }
+
   function handleCrop(croppedFile) {
     onChange(
-      fileList.map((file) => {
-        if (file.uid !== croppingUid) return file;
-
-        // Without `thumbUrl` antd generates a new thumbnail. `sourceFile` keeps the original
-        // so that the photo can be cropped again from scratch.
-        const { thumbUrl, ...rest } = file;
-        return {
-          ...rest,
-          originFileObj: croppedFile,
-          sourceFile: file.sourceFile || file.originFileObj
-        };
-      })
+      fileList.map((file) =>
+        file.uid === cropping.uid ? applyCrop(file, cropping.source, croppedFile) : file
+      )
     );
-    setCroppingUid(null);
+    setCropping(null);
   }
 
   return (
@@ -154,18 +195,15 @@ function SortableUpload({ fileList = [], onChange, ...props }) {
           itemRender={(node, file) => (
             <SortableItem
               id={file.uid}
-              onCrop={file.originFileObj ? () => setCroppingUid(file.uid) : undefined}
+              onCrop={() => handleOpenCrop(file)}
+              isCropLoading={file.uid === loadingUid}
             >
               {node}
             </SortableItem>
           )}
         />
       </SortableContext>
-      <CropModal
-        file={croppingFile?.sourceFile || croppingFile?.originFileObj}
-        onCancel={() => setCroppingUid(null)}
-        onCrop={handleCrop}
-      />
+      <CropModal file={cropping?.source} onCancel={() => setCropping(null)} onCrop={handleCrop} />
     </DndContext>
   );
 }

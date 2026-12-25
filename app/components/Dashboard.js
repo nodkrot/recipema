@@ -112,14 +112,11 @@ export default function Dashboard() {
 
     try {
       // Upload new images in place so the gallery keeps the order chosen in the form
-      const [finalGallery] = await Promise.all([
-        Promise.all(
-          recipeForm.gallery.map(async (image) =>
-            image.originFileObj ? createImage(await compressImage(image)) : image
-          )
-        ),
-        ...deletedImages.map(deleteImage)
-      ]);
+      const finalGallery = await Promise.all(
+        recipeForm.gallery.map(async (image) =>
+          image.originFileObj ? createImage(await compressImage(image)) : image
+        )
+      );
       // Update `recipeForm` with new gallery since it was uploaded
       const finalRecipeForm = Object.assign({}, recipeForm, {
         gallery: finalGallery
@@ -137,6 +134,12 @@ export default function Dashboard() {
         updatedRecipes = [recipe, ...recipes];
         message.success(messages.notification_successfully_created);
       }
+
+      // Only once the recipe no longer uses them, so a failed upload can't lose a photo
+      const deletions = await Promise.allSettled(deletedImages.map(deleteImage));
+      deletions
+        .filter(({ status }) => status === "rejected")
+        .forEach(({ reason }) => console.error("Unable to delete image:", reason));
 
       goToDashboard(recipe.id);
       setCurrentRecipe(recipe);
@@ -157,8 +160,11 @@ export default function Dashboard() {
 
     try {
       // For auto-save, we don't process new images to avoid excessive uploads
-      // We only save the gallery references that already exist
-      const existingGallery = recipeForm.gallery.filter((image) => !image.originFileObj);
+      // We only save the gallery references that already exist. A saved photo with a new crop
+      // stays as it was until the crop is uploaded.
+      const existingGallery = recipeForm.gallery
+        .map((image) => (image.originFileObj ? image.savedImage : image))
+        .filter(Boolean);
 
       const finalRecipeForm = Object.assign({}, recipeForm, {
         gallery: existingGallery
