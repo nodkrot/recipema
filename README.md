@@ -12,7 +12,8 @@ VITE_FB_AUTH_DOMAIN=
 VITE_FB_DATABASE_URL=
 VITE_FB_PROJECT_ID=
 VITE_FB_STORAGE_BUCKET=
-VITE_FB_MESSAGEING_SENDER_ID=
+VITE_FB_MESSAGING_SENDER_ID=
+VITE_FB_APP_ID=
 ```
 
 ## Development
@@ -95,3 +96,7 @@ curl -X POST "https://api.telegram.org/bot<BOT_TOKEN>/setWebhook" \
 Optional, to auto-delete de-duplication records and unconfirmed drafts:
 `gcloud firestore fields ttls update expireAt --collection-group=processedUpdates --enable-ttl`
 `gcloud firestore fields ttls update expireAt --collection-group=botDrafts --enable-ttl`
+
+## License
+
+[MIT](./LICENSE)
