@@ -222,7 +222,7 @@ export type ApplyResult =
 /**
  * Applies a draft in one transaction. Edits and photos keep the old values in history so they can
  * be undone; an edit is refused if the recipe changed (e.g. on the portal) after it was proposed.
- * `photo` is the draft's photo, already uploaded; `authorId` is the portal uid new recipes get.
+ * `photo` is the draft's photo, already uploaded; `authorId` is the portal uid new recipes get, or "" if the user has none.
  */
 export async function applyDraft(
   draftId: string,
@@ -246,7 +246,8 @@ export async function applyDraft(
         ...draft.recipe,
         gallery: photo ? [photo] : [],
         createdAt: now,
-        authorId: authorId || `telegram:${draft.userId}`,
+        // Recipes are public, so never put the Telegram user ID here.
+        authorId: authorId || "telegram",
         addedVia: "telegram",
       });
       tx.delete(draftRef);

@@ -13,7 +13,7 @@ export interface BotConfig {
   llm: LlmConfig;
   /** Portal address without a trailing slash, e.g. https://recipema.appletreelabs.com */
   portalUrl: string;
-  /** Telegram user ID -> portal user uid, the authorId of recipes they add (else "telegram:<user id>"). */
+  /** Telegram user ID -> portal user uid, the authorId of recipes they add (else "telegram"). */
   authorIds: Map<number, string>;
 }
 
