@@ -83,6 +83,11 @@ firebase deploy --only functions   # builds and deploys the bot
 firebase functions:log             # logs
 ```
 
+Changes to `functions/` on `master` deploy by themselves (`.github/workflows/deploy-bot.yml`). The
+workflow signs in to Google without a stored key; `scripts/setup-bot-deploy.sh` is the one-time
+setup, run by a project owner. It reuses the live bot's `ALLOWED_USER_IDS` and `AUTHOR_IDS`, so
+to change those, edit `functions/.env.<project id>` and deploy from your computer.
+
 The webhook was registered once with:
 
 ```
