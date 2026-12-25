@@ -64,6 +64,27 @@ function TagsSection({ tags, className = "" }) {
   );
 }
 
+// Wide photos fill the frame. Tall and square ones are shown whole, over a blurred copy.
+function GalleryPhoto({ url }) {
+  const [shape, setShape] = useState("loading");
+
+  return (
+    <div className={`single-view__photo single-view__photo--${shape}`}>
+      {shape !== "wide" && (
+        <img className="single-view__photo-backdrop" src={url} alt="" aria-hidden="true" />
+      )}
+      <img
+        className="single-view__photo-main"
+        src={url}
+        alt=""
+        onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) =>
+          setShape(naturalWidth > naturalHeight ? "wide" : "tall")
+        }
+      />
+    </div>
+  );
+}
+
 export default function SingleView() {
   const { recipeId } = useParams();
   const navigate = useNavigate();
@@ -204,7 +225,9 @@ export default function SingleView() {
           <div className="single-view__gallery">
             <Carousel autoplay arrows>
               {recipe.gallery.map((image, i) => (
-                <img key={i} src={image.url} alt="" />
+                <div key={i}>
+                  <GalleryPhoto key={image.url} url={image.url} />
+                </div>
               ))}
             </Carousel>
           </div>

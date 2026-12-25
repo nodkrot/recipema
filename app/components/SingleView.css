@@ -56,10 +56,40 @@
   }
 }
 
-.single-view__gallery img {
+.single-view__photo {
+  position: relative;
+  width: 100%;
+  height: 400px; /* same as .single-view__gallery */
+  overflow: hidden;
+}
+
+@media (max-width: 768px) {
+  .single-view__photo {
+    height: 280px;
+  }
+}
+
+.single-view__photo img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Scaled up so the blur's soft edges stay outside the frame */
+.single-view__photo .single-view__photo-backdrop {
+  filter: blur(24px) brightness(0.8);
+  transform: scale(1.15);
+}
+
+/* Until the photo's shape is known, only the blurred copy shows */
+.single-view__photo--loading .single-view__photo-main {
+  opacity: 0;
+}
+
+.single-view__photo--tall .single-view__photo-main {
+  object-fit: contain;
 }
 
 /* Title below gallery */
