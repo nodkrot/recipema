@@ -41,12 +41,24 @@ function RecipeFormInner({
   const [tagSearchTerm, setTagSearchTerm] = useState("");
   const prevRecipeIdRef = useRef(undefined);
 
-  // Initialize form fields when recipe changes (load or switch). Do not overwrite gallery
-  // when the same recipe is re-rendered so that newly selected files (originFileObj) are preserved.
+  // Initialize form fields when recipe changes (load or switch)
   useEffect(() => {
     const recipeId = recipe?.id ?? null;
     const recipeChanged = prevRecipeIdRef.current !== recipeId;
     prevRecipeIdRef.current = recipeId;
+
+    // The same recipe comes back after each save, and the form already has its values, possibly with
+    // newer edits. Only swap the files that have just been uploaded for their saved versions.
+    if (!recipeChanged) {
+      const savedImages = keyBy(get(recipe, "gallery", []), "uid");
+      const gallery = form.getFieldValue("gallery") || [];
+      form.setFieldsValue({
+        gallery: gallery.map((image) =>
+          image.originFileObj && savedImages[image.uid] ? savedImages[image.uid] : image
+        )
+      });
+      return;
+    }
 
     const ingredients = get(recipe, "ingredients", [{}]);
     const directions = get(recipe, "directions", [{}]);
@@ -54,25 +66,15 @@ function RecipeFormInner({
     setIngredientsKeys(ingredients);
     setDirectionsKeys(directions);
 
-    const baseValues = {
+    form.setFieldsValue({
       ingredients,
       directions,
       name: get(recipe, "name"),
       description: get(recipe, "description", ""),
       pairings: get(recipe, "pairings", []),
-      tags: get(recipe, "tags", [])
-    };
-    if (recipeChanged) {
-      baseValues.gallery = get(recipe, "gallery", []);
-    } else {
-      // Swap files that have just been uploaded for their saved versions. Otherwise the next
-      // auto-save treats them as not uploaded and drops them from the recipe.
-      const savedImages = keyBy(get(recipe, "gallery", []), "uid");
-      baseValues.gallery = (form.getFieldValue("gallery") || []).map((image) =>
-        image.originFileObj && savedImages[image.uid] ? savedImages[image.uid] : image
-      );
-    }
-    form.setFieldsValue(baseValues);
+      tags: get(recipe, "tags", []),
+      gallery: get(recipe, "gallery", [])
+    });
   }, [recipe, form]);
 
   function handleAddField(field) {

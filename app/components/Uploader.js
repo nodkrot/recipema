@@ -105,22 +105,15 @@ SortableItem.propTypes = {
   children: PropTypes.node
 };
 
-// `sourceFile` keeps the original so that the photo can be cropped again from scratch.
-// Leaving out `thumbUrl` makes antd generate a new thumbnail.
+// A crop is uploaded as a new photo, and `uid` is its file name in storage. The recipe keeps the
+// uncropped photo as `original`, so the crop can be redone or undone at any time.
 function applyCrop(file, source, croppedFile) {
-  const savedImage = file.originFileObj ? file.savedImage : file;
+  const original = file.original || file;
 
-  if (!savedImage) {
-    const { thumbUrl, ...rest } = file;
-    return { ...rest, originFileObj: croppedFile, sourceFile: source };
-  }
+  // The whole photo was selected, so go back to the uncropped one
+  if (croppedFile === source) return original;
 
-  // The whole photo was selected, so there is nothing to change
-  if (croppedFile === source) return savedImage;
-
-  // A crop of a saved photo is uploaded as a new photo, and `uid` is its file name in storage.
-  // `savedImage` stays in the recipe until then.
-  const uid = file.savedImage ? file.uid : `crop-${Date.now()}`;
+  const uid = `crop-${Date.now()}`;
   return {
     uid,
     name: `${uid}.${croppedFile.type === "image/png" ? "png" : "jpg"}`,
@@ -128,7 +121,9 @@ function applyCrop(file, source, croppedFile) {
     size: croppedFile.size,
     originFileObj: croppedFile,
     sourceFile: source,
-    savedImage
+    original,
+    // What the recipe has now, in case the crop can't be uploaded
+    savedImage: file.originFileObj ? file.savedImage : file
   };
 }
 
@@ -160,7 +155,7 @@ function SortableUpload({ fileList = [], onChange, ...props }) {
     if (!source) {
       setLoadingUid(file.uid);
       try {
-        source = await fetchImage(file);
+        source = await fetchImage(file.original || file);
       } catch (err) {
         console.error("Error loading image for cropping:", err);
         message.error(messages.gallery_crop_load_error);
