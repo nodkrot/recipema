@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import uniqueId from "lodash/uniqueId";
 import differenceWith from "lodash/differenceWith";

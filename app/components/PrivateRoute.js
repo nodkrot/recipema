@@ -1,6 +1,6 @@
 import React from "react";
 import PropTypes from "prop-types";
-import { Navigate } from "react-router-dom";
+import { Navigate } from "react-router";
 import { UserRoles } from "../utilities/constants.js";
 
 export default function PrivateRoute({ children, user, roles }) {

@@ -1,5 +1,6 @@
 import React, { useContext, useEffect, useMemo } from "react";
-import { createBrowserRouter, RouterProvider, Outlet, Navigate } from "react-router-dom";
+import { createBrowserRouter, Outlet, Navigate } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import PrivateRoute from "./PrivateRoute.js";
 import Dashboard from "./Dashboard.js";

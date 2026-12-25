@@ -1,5 +1,5 @@
 import React, { useContext, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { auth, getUser, upsertUser } from "../utilities/firebase.js";
 import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 import { Context } from "../utilities/store.js";
