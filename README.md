@@ -37,6 +37,13 @@ Use these commands for deployment:
 npm run deploy                  # This will build and deploy the app
 ```
 
+Cropping a photo that is already saved needs the storage bucket to let the site read it. Apply
+`cors.json` once per bucket, and again after changing it:
+
+```
+gcloud storage buckets update gs://<VITE_FB_STORAGE_BUCKET> --cors-file=cors.json
+```
+
 ## Telegram bot
 
 [@recipemabot](https://t.me/recipemabot) searches the recipe collection from Telegram. It runs as a

@@ -34,7 +34,8 @@ async function cropFile(image, crop, file) {
       canvas.height
     );
 
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, file.type, 0.95));
+  const type = file.type === "image/png" ? "image/png" : "image/jpeg";
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, type, 0.95));
   if (!blob) throw new Error("Unable to crop image");
 
   return new File([blob], file.name, { type: blob.type });
