@@ -83,12 +83,7 @@
   transform: scale(1.15);
 }
 
-/* Until the photo's shape is known, only the blurred copy shows */
-.single-view__photo--loading .single-view__photo-main {
-  opacity: 0;
-}
-
-.single-view__photo--tall .single-view__photo-main {
+.single-view__photo .single-view__photo-main {
   object-fit: contain;
 }
 
