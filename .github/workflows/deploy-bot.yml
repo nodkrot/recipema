@@ -52,7 +52,7 @@ jobs:
       - name: Keep the live bot's private settings
         run: |
           set -o pipefail
-          gcloud functions describe recipeBot --gen2 --region "$REGION" --project "$PROJECT_ID" --format json |
+          gcloud functions describe recipeBot --v2 --region "$REGION" --project "$PROJECT_ID" --format json |
             jq -r '.serviceConfig.environmentVariables
               | if (.ALLOWED_USER_IDS // "") == "" then error("the live bot has no ALLOWED_USER_IDS") else . end
               | "ALLOWED_USER_IDS=\(.ALLOWED_USER_IDS | @json)", "AUTHOR_IDS=\(.AUTHOR_IDS // "" | @json)"' \
