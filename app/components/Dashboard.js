@@ -103,22 +103,23 @@ export default function Dashboard() {
 
   async function handleSubmit(recipeForm) {
     setIsSaving(true);
+    // A pending auto-save would overwrite the gallery without the photos uploaded here
+    debouncedAutoSave.cancel();
 
     const originalImages = currentRecipe ? currentRecipe.gallery : [];
-    const newImages = recipeForm.gallery.filter((image) => !!image.originFileObj);
     const oldImages = recipeForm.gallery.filter((image) => !image.originFileObj);
     const deletedImages = differenceWith(originalImages, oldImages, (a, b) => a.uid === b.uid);
 
     try {
-      const compressedNewImages = await Promise.all(newImages.map(compressImage));
-      const savedGallery = await Promise.all([
-        ...oldImages,
-        ...compressedNewImages.map(createImage),
+      // Upload new images in place so the gallery keeps the order chosen in the form
+      const [finalGallery] = await Promise.all([
+        Promise.all(
+          recipeForm.gallery.map(async (image) =>
+            image.originFileObj ? createImage(await compressImage(image)) : image
+          )
+        ),
         ...deletedImages.map(deleteImage)
       ]);
-
-      // Cleanup deleted images that come as `undefined`
-      const finalGallery = savedGallery.filter(Boolean);
       // Update `recipeForm` with new gallery since it was uploaded
       const finalRecipeForm = Object.assign({}, recipeForm, {
         gallery: finalGallery

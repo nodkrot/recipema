@@ -5,3 +5,45 @@
 .uploader .anticon-delete {
   font-size: 22px;
 }
+
+.uploader__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.uploader__item--dragging {
+  z-index: 1;
+  opacity: 0.7;
+}
+
+.uploader__item-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.uploader__handle {
+  flex: none;
+  margin-top: 8px;
+  padding: 12px 10px 12px 2px;
+  border: 0;
+  background: none;
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 20px;
+  cursor: grab;
+  /* Let touch drags move the photo instead of scrolling the page */
+  touch-action: none;
+}
+
+.uploader__handle:active {
+  cursor: grabbing;
+}
+
+.uploader__crop {
+  flex: none;
+  margin: 8px 0 0 4px;
+}
+
+.uploader__crop .anticon {
+  font-size: 20px;
+}

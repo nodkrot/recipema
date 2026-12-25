@@ -6,6 +6,7 @@ import Input from "antd/es/input";
 import Button from "antd/es/button";
 import Select from "antd/es/select";
 import get from "lodash/get";
+import keyBy from "lodash/keyBy";
 import omit from "lodash/omit";
 import Ingredients from "./Ingredients.js";
 import Directions from "./Directions.js";
@@ -63,6 +64,13 @@ function RecipeFormInner({
     };
     if (recipeChanged) {
       baseValues.gallery = get(recipe, "gallery", []);
+    } else {
+      // Swap files that have just been uploaded for their saved versions. Otherwise the next
+      // auto-save treats them as not uploaded and drops them from the recipe.
+      const savedImages = keyBy(get(recipe, "gallery", []), "uid");
+      baseValues.gallery = (form.getFieldValue("gallery") || []).map((image) =>
+        image.originFileObj && savedImages[image.uid] ? savedImages[image.uid] : image
+      );
     }
     form.setFieldsValue(baseValues);
   }, [recipe, form]);
