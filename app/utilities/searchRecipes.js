@@ -9,6 +9,9 @@ const FIELDS = [
 
 // A misspelled match counts for less than the same match spelled right.
 const TYPO_FACTOR = 0.4;
+// Shorter stems are too often one letter away from another word (торт/тертый, курица/корица).
+const MIN_LENGTH_EXTRA_LETTER = 5;
+const MIN_LENGTH_WRONG_LETTER = 6;
 
 const STOP_WORDS = new Set(["и", "с", "со", "в", "во", "на", "из", "для", "по", "к", "от"]);
 
@@ -18,6 +21,15 @@ const ENDINGS =
 // Latin letters that look Cyrillic: some saved recipes have "Aвокадо" with a Latin "A".
 const LOOKALIKES = { a: "а", c: "с", e: "е", k: "к", m: "м", o: "о", p: "р", t: "т", x: "х" };
 
+// Unrelated words that start alike get a "_" so one doesn't find the other: слива/сливочный,
+// печень/печенье, мед/медленно.
+function separate(word) {
+  return word
+    .replace(/^слив(?=к|ок|оч)/, "сл_в")
+    .replace(/^печень(?=[ея])/, "печ_нь")
+    .replace(/^мед(?=л)/, "м_д");
+}
+
 function splitWords(text) {
   const words =
     (text || "")
@@ -25,20 +37,23 @@ function splitWords(text) {
       .replace(/ё/g, "е")
       .match(/[\p{L}\p{N}]+/gu) || [];
   return words.map((word) =>
-    /[а-я]/.test(word) ? word.replace(/[acekmoptx]/g, (letter) => LOOKALIKES[letter]) : word
+    /[а-я]/.test(word)
+      ? separate(word.replace(/[acekmoptx]/g, (letter) => LOOKALIKES[letter]))
+      : word
   );
 }
 
 /**
  * Evens out sounds that change between word forms (огурец/огурцы, яйцо/яиц, курица/куриный), and
- * "картошка", which recipes call "картофель".
+ * "картошка", which recipes call "картофель". "Авакадо" is a common misspelling.
  */
 function fold(word) {
   return word
     .replace(/ец$/, "ц")
     .replace(/^яиц/, "яйц")
     .replace(/иц/, "ин")
-    .replace(/^картошк/, "картоф");
+    .replace(/^картошк/, "картоф")
+    .replace(/^авак/, "авок");
 }
 
 /** Drops a Russian ending, keeping at least three letters. */
@@ -49,20 +64,21 @@ function stem(word) {
   return candidates.find((candidate) => candidate.length >= 3) || folded;
 }
 
-/** Whether `word` starts with `prefix`, give or take one wrong, missing, extra or swapped letter. */
-function startsWithTypo(word, prefix) {
+/** Whether `longer` is `shorter` with one letter added, not at either end. */
+function hasExtraLetter(longer, shorter) {
+  if (longer.length !== shorter.length + 1 || longer.at(-1) !== shorter.at(-1)) return false;
   let i = 0;
-  while (i < prefix.length && word[i] === prefix[i]) i++;
-  // Typos in the first letter are rare, and allowing them matches unrelated words.
-  if (i === 0) return false;
-  const rest = prefix.slice(i + 1);
+  while (i < shorter.length && longer[i] === shorter[i]) i++;
+  return i > 0 && longer.slice(i + 1) === shorter.slice(i);
+}
+
+/** Whether two stems differ by one wrong letter or two swapped ones, not at either end. */
+function hasWrongLetter(a, b) {
+  if (a.length !== b.length || a[0] !== b[0] || a.at(-1) !== b.at(-1)) return false;
+  const wrong = [...a].flatMap((letter, i) => (letter === b[i] ? [] : [i]));
+  const [i, j] = wrong;
   return (
-    word.startsWith(rest, i + 1) ||
-    word.startsWith(rest, i) ||
-    word.startsWith(prefix.slice(i), i + 1) ||
-    (word[i] === prefix[i + 1] &&
-      word[i + 1] === prefix[i] &&
-      word.startsWith(prefix.slice(i + 2), i + 2))
+    wrong.length === 1 || (wrong.length === 2 && j === i + 1 && a[i] === b[j] && a[j] === b[i])
   );
 }
 
@@ -72,7 +88,10 @@ export function indexRecipes(recipes) {
     recipe,
     fields: FIELDS.map(([weight, getTexts]) => {
       const words = new Set((getTexts(recipe) || []).flatMap(splitWords));
-      return { weight, words: Array.from(words, (word) => ({ word, folded: fold(word) })) };
+      return {
+        weight,
+        words: Array.from(words, (word) => ({ word, folded: fold(word), root: stem(word) }))
+      };
     })
   }));
 }
@@ -100,11 +119,16 @@ export function searchRecipes(index, query) {
       ({ word, folded }) => word.startsWith(queryWord) || folded.startsWith(root)
     );
 
-    // One letter off is often another word when the word is short (курица/корица), so short words
-    // are only treated as misspelled when nothing matches them as typed.
-    const minLength = scores.some(Boolean) ? 6 : 4;
-    if (root.length < minLength) return scores;
-    const typoScores = scoreWord(index, ({ folded }) => startsWithTypo(folded, root));
+    // Typos count between whole stems and never in the last letter: цветная isn't "цвета". A wrong
+    // letter is only considered when nothing matches as typed, since корочка isn't "комочка".
+    const found = scores.some(Boolean);
+    const typoScores = scoreWord(
+      index,
+      (word) =>
+        (root.length >= MIN_LENGTH_EXTRA_LETTER &&
+          (hasExtraLetter(word.root, root) || hasExtraLetter(root, word.root))) ||
+        (!found && root.length >= MIN_LENGTH_WRONG_LETTER && hasWrongLetter(word.root, root))
+    );
     return scores.map((score, i) => Math.max(score, typoScores[i] * TYPO_FACTOR));
   });
 
