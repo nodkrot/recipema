@@ -1,15 +1,10 @@
-// Fields searched, most telling first: a hit in the name outranks one in the steps.
+// Fields searched, highest score first: the title, then the description, then everything else.
 const FIELDS = [
   [8, (recipe) => [recipe.name]],
-  [4, (recipe) => recipe.tags],
+  [4, (recipe) => [recipe.description]],
+  [2, (recipe) => recipe.tags],
   [2, (recipe) => (recipe.ingredients || []).map((ingredient) => ingredient?.name)],
-  [
-    1,
-    (recipe) => [
-      recipe.description,
-      ...(recipe.directions || []).map((direction) => direction?.text)
-    ]
-  ]
+  [1, (recipe) => (recipe.directions || []).map((direction) => direction?.text)]
 ];
 
 // A misspelled match counts for less than the same match spelled right.
